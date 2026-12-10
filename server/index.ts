@@ -523,6 +523,32 @@ app.post("/api/retell/webhook", async (req, res) => {
 
   try {
     await persistVoiceOrder(order);
+    mirrorWebsiteEvent({
+      eventType: "order",
+      externalId: order.id,
+      visitorId: typeof order.visitorId === "string" ? order.visitorId : undefined,
+      name: String(order.customerName || ""),
+      email: String(order.customerEmail || ""),
+      phone: String(order.customerPhone || ""),
+      service: String(order.suggestedPackage || "AgentPlusAI voice inquiry"),
+      status: order.orderIntent === "likely" ? "lead-review" : String(order.status || "new"),
+      source: "retell-voice",
+      page: "/",
+      summary: (latestSummary || latestTranscript || "Retell conversation captured").slice(0, 500),
+      occurredAt: String(order.timestamp),
+      payload: {
+        ...order,
+        conversationType: "retell-voice",
+        conversationId: callId,
+        customerRequest: latestTranscript || "",
+        leadSummary: latestSummary || "",
+        transcript: latestTranscript || "",
+      },
+    });
+    if (!existing) {
+      broadcastLead(order);
+      void sendLeadPush(order);
+    }
     broadcastVoiceUpdate(order);
     return res.status(200).json({ received: true });
   } catch (error) {
