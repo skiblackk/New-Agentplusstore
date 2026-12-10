@@ -76,7 +76,7 @@
 
 /// <reference types="@types/google.maps" />
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { cn } from "@/lib/utils";
 
@@ -144,6 +144,7 @@ export function MapView({
 }: MapViewProps) {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<google.maps.Map | null>(null);
+  const [fallbackVisible, setFallbackVisible] = useState(false);
 
   const init = usePersistFn(async () => {
     try {
@@ -151,6 +152,7 @@ export function MapView({
     } catch (error) {
       const normalized = error instanceof Error ? error : new Error("Google Maps could not be loaded.");
       console.error("Google Maps initialization failed", normalized);
+      setFallbackVisible(true);
       onMapError?.(normalized);
       return;
     }
@@ -178,7 +180,21 @@ export function MapView({
     init();
   }, [init]);
 
+  const embedUrl = `https://www.google.com/maps?q=${initialCenter.lat},${initialCenter.lng}&z=${initialZoom}&output=embed`;
+
   return (
-    <div ref={mapContainer} className={cn("w-full h-[500px]", className)} data-map-provider="google" aria-label="Google Maps local market map" />
+    <div className={cn("w-full h-[500px]", className)} data-map-provider="google" aria-label="Google Maps local market map">
+      {fallbackVisible ? (
+        <iframe
+          title="Google Maps local market view"
+          src={embedUrl}
+          className="w-full h-full border-0"
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+        />
+      ) : (
+        <div ref={mapContainer} className="w-full h-full" />
+      )}
+    </div>
   );
 }
